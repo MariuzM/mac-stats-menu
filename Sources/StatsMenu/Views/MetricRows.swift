@@ -99,7 +99,7 @@ final class DualRateRow: HoverStackView {
         subtitleLabel.textColor = .secondaryLabelColor
 
         detailLabel.font = .systemFont(ofSize: 10)
-        detailLabel.textColor = .tertiaryLabelColor
+        detailLabel.textColor = .secondaryLabelColor
         detailLabel.isHidden = true
 
         graph.downColor = leftColor
