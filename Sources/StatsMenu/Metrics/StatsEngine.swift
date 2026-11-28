@@ -8,8 +8,10 @@ final class StatsEngine {
     private(set) var gpu: Double = 0
     private(set) var network: NetworkSample = .zero
     private(set) var disk: DiskSample = .zero
+    private(set) var power: PowerSample = .unavailable
 
     private(set) var cpuHistory: [Double] = []
+    private(set) var powerHistory: [Double] = []
     private(set) var memHistory: [Double] = []
     private(set) var gpuHistory: [Double] = []
     private(set) var downHistory: [Double] = []
@@ -24,12 +26,14 @@ final class StatsEngine {
     private let gpuMonitor = GPUMonitor()
     private let networkMonitor = NetworkMonitor()
     private let diskMonitor = DiskMonitor()
+    private let powerMonitor = PowerMonitor()
 
     private var interval: TimeInterval
     private var timer: Timer?
     private var isDetailed = false
     private var lastGPUSampleTime: TimeInterval = -.infinity
     private var lastDiskSampleTime: TimeInterval = -.infinity
+    private var lastPowerSampleTime: TimeInterval = -.infinity
     private var settingsObserver: NSObjectProtocol?
 
     // IOKit property dictionaries are considerably more expensive than the Mach
@@ -73,7 +77,12 @@ final class StatsEngine {
         if detailed {
             lastGPUSampleTime = -.infinity
             lastDiskSampleTime = -.infinity
+            lastPowerSampleTime = -.infinity
         }
+    }
+
+    func diskTotals() -> (read: UInt64, write: UInt64) {
+        diskMonitor.totals()
     }
 
     private func applySamplingSettings() {
@@ -96,6 +105,7 @@ final class StatsEngine {
     }
 
     func sampleOnce() {
+        var sampledPower = false
         autoreleasepool {
             let now = ProcessInfo.processInfo.systemUptime
             cpu = cpuMonitor.sample()
@@ -110,6 +120,11 @@ final class StatsEngine {
                 disk = diskMonitor.sample()
                 lastDiskSampleTime = now
             }
+            if isDetailed || now - lastPowerSampleTime >= SamplingSettings.backgroundPowerInterval {
+                power = powerMonitor.sample()
+                lastPowerSampleTime = now
+                sampledPower = true
+            }
         }
 
         append(&cpuHistory, cpu)
@@ -119,6 +134,9 @@ final class StatsEngine {
         append(&upHistory, network.upBytesPerSec)
         append(&diskReadHistory, disk.readBytesPerSec)
         append(&diskWriteHistory, disk.writeBytesPerSec)
+        if sampledPower, power.available {
+            append(&powerHistory, power.systemLoadW)
+        }
 
         onUpdate?()
     }

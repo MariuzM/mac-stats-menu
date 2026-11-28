@@ -36,6 +36,7 @@ final class SettingsWindowController: NSWindowController {
     private let panelInterval = NSPopUpButton()
     private let gpuInterval = NSPopUpButton()
     private let diskInterval = NSPopUpButton()
+    private let powerInterval = NSPopUpButton()
     private let claudeUsageToggle = NSButton(
         checkboxWithTitle: "Show Claude Code stats",
         target: nil, action: nil)
@@ -84,12 +85,14 @@ final class SettingsWindowController: NSWindowController {
         configure(panelInterval, values: [1, 2, 3, 5, 10])
         configure(gpuInterval, values: [5, 10, 15, 30, 60])
         configure(diskInterval, values: [10, 30, 60, 120])
+        configure(powerInterval, values: [5, 10, 15, 30, 60])
 
         let grid = NSGridView(views: [
             [label("Menu bar"), menuBarInterval],
             [label("Open panel"), panelInterval],
             [label("Background GPU"), gpuInterval],
             [label("Background disk"), diskInterval],
+            [label("Background power"), powerInterval],
         ])
         grid.column(at: 0).xPlacement = .trailing
         grid.column(at: 1).xPlacement = .fill
@@ -187,6 +190,7 @@ final class SettingsWindowController: NSWindowController {
         select(SamplingSettings.panelInterval, in: panelInterval)
         select(SamplingSettings.backgroundGPUInterval, in: gpuInterval)
         select(SamplingSettings.backgroundDiskInterval, in: diskInterval)
+        select(SamplingSettings.backgroundPowerInterval, in: powerInterval)
     }
 
     private func refreshUsageControls() {
@@ -219,7 +223,8 @@ final class SettingsWindowController: NSWindowController {
             menuBar: selectedValue(menuBarInterval),
             panel: selectedValue(panelInterval),
             gpu: selectedValue(gpuInterval),
-            disk: selectedValue(diskInterval)
+            disk: selectedValue(diskInterval),
+            power: selectedValue(powerInterval)
         )
     }
 

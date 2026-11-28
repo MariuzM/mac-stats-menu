@@ -33,6 +33,7 @@ final class PopoverViewController: NSViewController {
     private let cpuRow = MetricRow(title: "CPU", color: .systemBlue)
     private let memRow = MetricRow(title: "Memory", color: .systemGreen)
     private let gpuRow = MetricRow(title: "GPU", color: .systemPurple)
+    private let powerRow = MetricRow(title: "Power", color: .systemYellow)
     private let diskRow = DualRateRow(
         title: "Disk", leftPrefix: "R ", rightPrefix: "W ",
         leftColor: .systemIndigo, rightColor: .systemPink)
@@ -51,6 +52,7 @@ final class PopoverViewController: NSViewController {
     private var latestCodex: CodexLiveLimits?
     private var codexFetchStarted = false
     private var codexFetchDone = false
+    private var diskTotals: (read: UInt64, write: UInt64)?
 
     private var activeKind: MetricKind? {
         didSet {
@@ -115,7 +117,7 @@ final class PopoverViewController: NSViewController {
         }
 
         let stack = NSStackView(views: [
-            header, cpuRow, memRow, gpuRow, diskRow, networkRow,
+            header, cpuRow, memRow, gpuRow, powerRow, diskRow, networkRow,
             claudeRow, codexRow,
         ])
         stack.orientation = .vertical
@@ -152,11 +154,29 @@ final class PopoverViewController: NSViewController {
                 "\(ByteFormat.gigabytes(engine.memory.usedBytes)) of \(ByteFormat.gigabytes(engine.memory.totalBytes))",
             history: engine.memHistory)
         gpuRow.update(value: "\(Int(engine.gpu.rounded()))%", subtitle: nil, history: engine.gpuHistory)
+        powerRow.isHidden = !engine.power.available
+        if engine.power.available {
+            let subtitle = engine.power.externalConnected
+                ? "In \(PowerFormat.watts(engine.power.systemPowerInW)) · \(PowerFormat.batteryStatus(engine.power.batteryPowerW))"
+                : "On battery · \(PowerFormat.batteryStatus(engine.power.batteryPowerW))"
+            powerRow.update(
+                value: PowerFormat.watts(engine.power.systemLoadW),
+                subtitle: subtitle,
+                history: engine.powerHistory)
+        }
+        let totals: (read: UInt64, write: UInt64)
+        if let cached = diskTotals {
+            totals = cached
+        } else {
+            totals = engine.diskTotals()
+            diskTotals = totals
+        }
         diskRow.update(
             left: ByteFormat.rate(engine.disk.readBytesPerSec),
             right: ByteFormat.rate(engine.disk.writeBytesPerSec),
             subtitle:
                 "\(ByteFormat.gigabytes(engine.disk.usedBytes)) of \(ByteFormat.gigabytes(engine.disk.totalBytes)) used",
+            detail: "Total  R \(ByteFormat.total(totals.read)) · W \(ByteFormat.total(totals.write))",
             leftHistory: engine.diskReadHistory, rightHistory: engine.diskWriteHistory)
         networkRow.update(
             left: ByteFormat.rate(engine.network.downBytesPerSec),

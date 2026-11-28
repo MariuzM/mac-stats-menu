@@ -8,6 +8,11 @@ let package = Package(
         .executableTarget(
             name: "StatsMenu",
             path: "Sources/StatsMenu"
+        ),
+        .testTarget(
+            name: "StatsMenuTests",
+            dependencies: ["StatsMenu"],
+            path: "Tests/StatsMenuTests"
         )
     ]
 )
