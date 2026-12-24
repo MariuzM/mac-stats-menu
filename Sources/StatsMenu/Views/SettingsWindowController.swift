@@ -43,10 +43,13 @@ final class SettingsWindowController: NSWindowController {
     private let codexUsageToggle = NSButton(
         checkboxWithTitle: "Show Codex stats",
         target: nil, action: nil)
+    private let copilotUsageToggle = NSButton(
+        checkboxWithTitle: "Show Copilot stats",
+        target: nil, action: nil)
 
     init() {
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 430, height: 570),
+            contentRect: NSRect(x: 0, y: 0, width: 430, height: 650),
             styleMask: [.titled, .closable],
             backing: .buffered, defer: false)
         window.title = "Settings"
@@ -120,11 +123,21 @@ final class SettingsWindowController: NSWindowController {
         codexUsageToggle.target = self
         codexUsageToggle.action = #selector(toggleCodexUsage)
 
+        let copilotSeparator = NSBox()
+        copilotSeparator.boxType = .separator
+
+        let copilotHeading = NSTextField(labelWithString: "Copilot")
+        copilotHeading.font = .boldSystemFont(ofSize: 13)
+
+        copilotUsageToggle.target = self
+        copilotUsageToggle.action = #selector(toggleCopilotUsage)
+
         let stack = NSStackView(views: [
             heading, launchToggle, hint, highContrastToggle, separator,
             samplingHeading, samplingHint, grid, restore,
             claudeSeparator, claudeHeading, claudeUsageToggle,
             codexSeparator, codexHeading, codexUsageToggle,
+            copilotSeparator, copilotHeading, copilotUsageToggle,
         ])
         stack.orientation = .vertical
         stack.alignment = .leading
@@ -135,6 +148,8 @@ final class SettingsWindowController: NSWindowController {
         stack.setCustomSpacing(14, after: claudeSeparator)
         stack.setCustomSpacing(16, after: claudeUsageToggle)
         stack.setCustomSpacing(14, after: codexSeparator)
+        stack.setCustomSpacing(16, after: codexUsageToggle)
+        stack.setCustomSpacing(14, after: copilotSeparator)
         stack.edgeInsets = NSEdgeInsets(top: 20, left: 20, bottom: 20, right: 20)
         stack.translatesAutoresizingMaskIntoConstraints = false
 
@@ -148,6 +163,7 @@ final class SettingsWindowController: NSWindowController {
             separator.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -40),
             claudeSeparator.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -40),
             codexSeparator.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -40),
+            copilotSeparator.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -40),
             grid.widthAnchor.constraint(equalToConstant: 300),
         ])
         window?.contentView = container
@@ -196,6 +212,7 @@ final class SettingsWindowController: NSWindowController {
     private func refreshUsageControls() {
         claudeUsageToggle.state = UsageSettings.showClaude ? .on : .off
         codexUsageToggle.state = UsageSettings.showCodex ? .on : .off
+        copilotUsageToggle.state = UsageSettings.showCopilot ? .on : .off
     }
 
     func show() {
@@ -239,5 +256,9 @@ final class SettingsWindowController: NSWindowController {
 
     @objc private func toggleCodexUsage(_ sender: NSButton) {
         UsageSettings.showCodex = sender.state == .on
+    }
+
+    @objc private func toggleCopilotUsage(_ sender: NSButton) {
+        UsageSettings.showCopilot = sender.state == .on
     }
 }

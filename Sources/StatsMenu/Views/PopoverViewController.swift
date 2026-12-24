@@ -42,6 +42,7 @@ final class PopoverViewController: NSViewController {
         leftColor: .systemTeal, rightColor: .systemOrange)
     private let claudeRow = UsageRow(title: "Claude Code", color: Theme.claude, lineCount: 3)
     private let codexRow = UsageRow(title: "Codex", color: Theme.codex, lineCount: 2)
+    private let copilotRow = UsageRow(title: "Copilot", color: Theme.copilot, lineCount: 1)
 
     private var latestProcesses: [ProcessSample] = []
     private var latestNet: [NetworkProcessSample] = []
@@ -52,6 +53,9 @@ final class PopoverViewController: NSViewController {
     private var latestCodex: CodexLiveLimits?
     private var codexFetchStarted = false
     private var codexFetchDone = false
+    private var latestCopilot: CopilotUsageLimits?
+    private var copilotFetchStarted = false
+    private var copilotFetchDone = false
     private var diskTotals: (read: UInt64, write: UInt64)?
 
     private var activeKind: MetricKind? {
@@ -118,7 +122,7 @@ final class PopoverViewController: NSViewController {
 
         let stack = NSStackView(views: [
             header, cpuRow, memRow, gpuRow, powerRow, diskRow, networkRow,
-            claudeRow, codexRow,
+            claudeRow, codexRow, copilotRow,
         ])
         stack.orientation = .vertical
         stack.alignment = .leading
@@ -194,6 +198,12 @@ final class PopoverViewController: NSViewController {
         if showCodex {
             updateCodexRow()
             refreshCodexUsage()
+        }
+        let showCopilot = UsageSettings.showCopilot
+        copilotRow.isHidden = !showCopilot
+        if showCopilot {
+            updateCopilotRow()
+            refreshCopilotUsage()
         }
 
         if let kind = activeKind {
@@ -294,6 +304,45 @@ final class PopoverViewController: NSViewController {
                 self.codexFetchDone = true
                 self.latestCodex = limits
                 self.updateCodexRow()
+            }
+        }
+    }
+
+    private func updateCopilotRow() {
+        guard let limits = latestCopilot else {
+            let placeholder = copilotFetchDone ? "—" : "…"
+            copilotRow.update(lines: [("Credits", 0, placeholder)])
+            return
+        }
+        let plan = limits.plan.flatMap { p -> String? in
+            p == "unknown" ? nil : p.replacingOccurrences(of: "_", with: " ").capitalized
+        }
+        let fraction = limits.totalCredits > 0 ? limits.usedCredits / limits.totalCredits : 0
+        let text = "\(creditText(limits.usedCredits)) / \(creditText(limits.totalCredits))"
+        copilotRow.update(subtitle: plan, lines: [("Credits", fraction, text)])
+    }
+
+    private func creditText(_ value: Double) -> String {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .decimal
+        formatter.maximumFractionDigits = 0
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        return formatter.string(from: NSNumber(value: value)) ?? "\(Int(value.rounded()))"
+    }
+
+    private func refreshCopilotUsage() {
+        guard !copilotFetchStarted else { return }
+        copilotFetchStarted = true
+        latestCopilot = CopilotUsageMonitor.shared.cached
+        updateCopilotRow()
+        copilotRow.setLoading(!CopilotUsageMonitor.shared.isCacheFresh)
+        CopilotUsageMonitor.shared.fetch { [weak self] limits in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.copilotRow.setLoading(false)
+                self.copilotFetchDone = true
+                self.latestCopilot = limits
+                self.updateCopilotRow()
             }
         }
     }

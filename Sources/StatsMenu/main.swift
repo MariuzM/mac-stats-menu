@@ -44,6 +44,18 @@ if CommandLine.arguments.contains("--codex-usage") {
     exit(0)
 }
 
+if CommandLine.arguments.contains("--copilot-usage") {
+    if let limits = blockingFetch(CopilotUsageMonitor.shared.fetch) {
+        print("plan: \(limits.plan ?? "—")")
+        print("credits: \(Int(limits.usedCredits.rounded())) / \(Int(limits.totalCredits.rounded()))")
+        print("remaining: \(Int(limits.remainingCredits.rounded()))")
+        print("resets: \(limits.resetsAt.map(String.init(describing:)) ?? "—")")
+    } else {
+        print("no data")
+    }
+    exit(0)
+}
+
 if CommandLine.arguments.contains("--print") {
     let engine = StatsEngine()
     let netProcs = NetworkProcessMonitor()
