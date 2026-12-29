@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here.
 
+## [Unreleased]
+
+### Added
+- Bailian (Token Plan) subscription row showing remaining credits per seat type, with AccessKey credentials stored in the macOS Keychain.
+- CPU and GPU temperature readings from Apple Silicon SMC sensors, shown as subtitles in the panel and dashed secondary lines on the CPU/GPU graphs.
+
 ## [0.8.0] - 2026-10-10
 
 ### Changed

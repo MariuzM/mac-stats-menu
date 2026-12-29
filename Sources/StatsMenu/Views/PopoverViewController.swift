@@ -33,6 +33,7 @@ final class PopoverViewController: NSViewController {
     private let cpuRow = MetricRow(title: "CPU", color: .systemBlue)
     private let memRow = MetricRow(title: "Memory", color: .systemGreen)
     private let gpuRow = MetricRow(title: "GPU", color: .systemPurple)
+    private let powerRow = MetricRow(title: "Power", color: .systemYellow)
     private let diskRow = DualRateRow(
         title: "Disk", leftPrefix: "R ", rightPrefix: "W ",
         leftColor: .systemIndigo, rightColor: .systemPink)
@@ -41,6 +42,8 @@ final class PopoverViewController: NSViewController {
         leftColor: .systemTeal, rightColor: .systemOrange)
     private let claudeRow = UsageRow(title: "Claude Code", color: Theme.claude, lineCount: 3)
     private let codexRow = UsageRow(title: "Codex", color: Theme.codex, lineCount: 2)
+    private let copilotRow = UsageRow(title: "Copilot", color: Theme.copilot, lineCount: 1)
+    private let bailianRow = UsageRow(title: "Bailian", color: Theme.bailian, lineCount: 3)
 
     private var latestProcesses: [ProcessSample] = []
     private var latestNet: [NetworkProcessSample] = []
@@ -51,6 +54,13 @@ final class PopoverViewController: NSViewController {
     private var latestCodex: CodexLiveLimits?
     private var codexFetchStarted = false
     private var codexFetchDone = false
+    private var latestCopilot: CopilotUsageLimits?
+    private var copilotFetchStarted = false
+    private var copilotFetchDone = false
+    private var latestBailian: BailianSubscriptionUsage?
+    private var bailianFetchStarted = false
+    private var bailianFetchDone = false
+    private var diskTotals: (read: UInt64, write: UInt64)?
 
     private var activeKind: MetricKind? {
         didSet {
@@ -115,8 +125,8 @@ final class PopoverViewController: NSViewController {
         }
 
         let stack = NSStackView(views: [
-            header, cpuRow, memRow, gpuRow, diskRow, networkRow,
-            claudeRow, codexRow,
+            header, cpuRow, memRow, gpuRow, powerRow, diskRow, networkRow,
+            claudeRow, codexRow, copilotRow, bailianRow,
         ])
         stack.orientation = .vertical
         stack.alignment = .leading
@@ -135,7 +145,7 @@ final class PopoverViewController: NSViewController {
             stack.bottomAnchor.constraint(equalTo: container.bottomAnchor),
             stack.leadingAnchor.constraint(equalTo: container.leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-            container.widthAnchor.constraint(equalToConstant: 260),
+            container.widthAnchor.constraint(equalToConstant: 320),
         ])
         view = container
     }
@@ -145,18 +155,44 @@ final class PopoverViewController: NSViewController {
     }
 
     func refresh() {
-        cpuRow.update(value: "\(Int(engine.cpu.rounded()))%", subtitle: nil, history: engine.cpuHistory)
+        cpuRow.update(
+            value: "\(Int(engine.cpu.rounded()))%",
+            subtitle: temperatureText(engine.temperature.cpuCelsius),
+            history: engine.cpuHistory,
+            temperatureHistory: engine.cpuTemperatureHistory)
         memRow.update(
             value: "\(Int(engine.memory.percent.rounded()))%",
             subtitle:
                 "\(ByteFormat.gigabytes(engine.memory.usedBytes)) of \(ByteFormat.gigabytes(engine.memory.totalBytes))",
             history: engine.memHistory)
-        gpuRow.update(value: "\(Int(engine.gpu.rounded()))%", subtitle: nil, history: engine.gpuHistory)
+        gpuRow.update(
+            value: "\(Int(engine.gpu.rounded()))%",
+            subtitle: temperatureText(engine.temperature.gpuCelsius),
+            history: engine.gpuHistory,
+            temperatureHistory: engine.gpuTemperatureHistory)
+        powerRow.isHidden = !engine.power.available
+        if engine.power.available {
+            let subtitle = engine.power.externalConnected
+                ? "In \(PowerFormat.watts(engine.power.systemPowerInW)) · \(PowerFormat.batteryStatus(engine.power.batteryPowerW))"
+                : "On battery · \(PowerFormat.batteryStatus(engine.power.batteryPowerW))"
+            powerRow.update(
+                value: PowerFormat.watts(engine.power.systemLoadW),
+                subtitle: subtitle,
+                history: engine.powerHistory)
+        }
+        let totals: (read: UInt64, write: UInt64)
+        if let cached = diskTotals {
+            totals = cached
+        } else {
+            totals = engine.diskTotals()
+            diskTotals = totals
+        }
         diskRow.update(
             left: ByteFormat.rate(engine.disk.readBytesPerSec),
             right: ByteFormat.rate(engine.disk.writeBytesPerSec),
             subtitle:
                 "\(ByteFormat.gigabytes(engine.disk.usedBytes)) of \(ByteFormat.gigabytes(engine.disk.totalBytes)) used",
+            detail: "Total  R \(ByteFormat.total(totals.read)) · W \(ByteFormat.total(totals.write))",
             leftHistory: engine.diskReadHistory, rightHistory: engine.diskWriteHistory)
         networkRow.update(
             left: ByteFormat.rate(engine.network.downBytesPerSec),
@@ -175,10 +211,26 @@ final class PopoverViewController: NSViewController {
             updateCodexRow()
             refreshCodexUsage()
         }
+        let showCopilot = UsageSettings.showCopilot
+        copilotRow.isHidden = !showCopilot
+        if showCopilot {
+            updateCopilotRow()
+            refreshCopilotUsage()
+        }
+        let showBailian = UsageSettings.showBailian
+        bailianRow.isHidden = !showBailian
+        if showBailian {
+            updateBailianRow()
+            refreshBailianUsage()
+        }
 
         if let kind = activeKind {
             sampleAsync(kind)
         }
+    }
+
+    private func temperatureText(_ celsius: Double?) -> String? {
+        celsius.map { "\(Int($0.rounded())) °C" }
     }
 
     private func updateClaudeRow() {
@@ -274,6 +326,96 @@ final class PopoverViewController: NSViewController {
                 self.codexFetchDone = true
                 self.latestCodex = limits
                 self.updateCodexRow()
+            }
+        }
+    }
+
+    private func updateCopilotRow() {
+        guard let limits = latestCopilot else {
+            let placeholder = copilotFetchDone ? "—" : "…"
+            copilotRow.update(lines: [("Credits", 0, placeholder)])
+            return
+        }
+        let plan = limits.plan.flatMap { p -> String? in
+            p == "unknown" ? nil : p.replacingOccurrences(of: "_", with: " ").capitalized
+        }
+        let fraction = limits.totalCredits > 0 ? limits.usedCredits / limits.totalCredits : 0
+        let text = "\(creditText(limits.usedCredits)) / \(creditText(limits.totalCredits))"
+        copilotRow.update(subtitle: plan, lines: [("Credits", fraction, text)])
+    }
+
+    private func creditText(_ value: Double) -> String {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .decimal
+        formatter.maximumFractionDigits = 0
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        return formatter.string(from: NSNumber(value: value)) ?? "\(Int(value.rounded()))"
+    }
+
+    private func refreshCopilotUsage() {
+        guard !copilotFetchStarted else { return }
+        copilotFetchStarted = true
+        latestCopilot = CopilotUsageMonitor.shared.cached
+        updateCopilotRow()
+        copilotRow.setLoading(!CopilotUsageMonitor.shared.isCacheFresh)
+        CopilotUsageMonitor.shared.fetch { [weak self] limits in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.copilotRow.setLoading(false)
+                self.copilotFetchDone = true
+                self.latestCopilot = limits
+                self.updateCopilotRow()
+            }
+        }
+    }
+
+    private func updateBailianRow() {
+        guard let usage = latestBailian else {
+            let placeholder = bailianFetchDone ? "—" : "…"
+            bailianRow.update(lines: [("Credits", 0, placeholder), nil, nil])
+            return
+        }
+        let subtitle: String? = usage.items.compactMap(\.refreshAt).first.map { date in
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.dateFormat = "yyyy-MM-dd"
+            return "Resets \(formatter.string(from: date))"
+        }
+        let lines: [(title: String, fraction: Double, text: String)?] = usage.items.prefix(3).map { item in
+            let used = max(0, item.seatCredits - item.remainingCredits)
+            let fraction = item.seatCredits > 0 ? max(0, min(1, used / item.seatCredits)) : 0
+            let text = "\(creditText(used)) / \(creditText(item.seatCredits))"
+            return (bailianSeatTitle(item.seatType), fraction, text)
+        }
+        if lines.isEmpty {
+            bailianRow.update(subtitle: subtitle, lines: [("Credits", 0, "—"), nil, nil])
+        } else {
+            bailianRow.update(subtitle: subtitle, lines: lines)
+        }
+    }
+
+    private func bailianSeatTitle(_ type: String) -> String {
+        switch type.lowercased() {
+        case "standard": return "Std"
+        case "pro": return "Pro"
+        case "max": return "Max"
+        default: return String(type.prefix(3)).capitalized
+        }
+    }
+
+    private func refreshBailianUsage() {
+        guard !bailianFetchStarted else { return }
+        bailianFetchStarted = true
+        latestBailian = BailianUsageMonitor.shared.cached
+        updateBailianRow()
+        bailianRow.setLoading(!BailianUsageMonitor.shared.isCacheFresh)
+        BailianUsageMonitor.shared.fetch { [weak self] usage in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.bailianRow.setLoading(false)
+                self.bailianFetchDone = true
+                self.latestBailian = usage
+                self.updateBailianRow()
             }
         }
     }

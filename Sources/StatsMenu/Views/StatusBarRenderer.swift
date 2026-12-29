@@ -18,8 +18,11 @@ enum StatusBarRenderer {
 
     static func signature(for engine: StatsEngine) -> String {
         let bars = [engine.cpu, engine.memory.percent, engine.gpu].map(fillPixels)
+        let powerBar = engine.power.available
+            ? "\(fillPixels(PowerFormat.barValue(engine.power.systemLoadW)))"
+            : "x"
         let contrast = AppearanceSettings.highContrastMenuBar ? 1 : 0
-        return "\(bars)|\(rate(engine.network.downBytesPerSec))|\(rate(engine.network.upBytesPerSec))|\(contrast)"
+        return "\(bars)|\(powerBar)|\(rate(engine.network.downBytesPerSec))|\(rate(engine.network.upBytesPerSec))|\(contrast)"
     }
 
     private static func fillPixels(_ value: Double) -> Int {
@@ -29,11 +32,15 @@ enum StatusBarRenderer {
 
     static func image(for engine: StatsEngine) -> NSImage {
         let highContrast = AppearanceSettings.highContrastMenuBar
-        let metrics = [
+        var metrics = [
             Metric(value: engine.cpu, color: .systemBlue),
             Metric(value: engine.memory.percent, color: .systemGreen),
             Metric(value: engine.gpu, color: highContrast ? .systemPink : .systemPurple),
         ]
+        if engine.power.available {
+            metrics.append(
+                Metric(value: PowerFormat.barValue(engine.power.systemLoadW), color: .systemYellow))
+        }
 
         let thickness = NSStatusBar.system.thickness
         let barsWidth = barWidth * CGFloat(metrics.count) + gap * CGFloat(metrics.count - 1)

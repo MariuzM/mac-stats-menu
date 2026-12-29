@@ -24,4 +24,16 @@ enum ByteFormat {
             : String(format: "%.1f", value)
         return "\(number) \(units[unit])"
     }
+
+    static func total(_ bytes: UInt64) -> String {
+        let units = ["B", "KB", "MB", "GB", "TB", "PB"]
+        var value = Double(bytes)
+        var unit = 0
+        while value >= 1024 && unit < units.count - 1 {
+            value /= 1024
+            unit += 1
+        }
+        let decimals = unit == 0 ? 0 : 1
+        return String(format: "%.\(decimals)f %@", value, units[unit])
+    }
 }

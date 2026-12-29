@@ -66,19 +66,30 @@ final class DiskMonitor {
             usedBytes: cachedSpace.used, totalBytes: cachedSpace.total)
     }
 
-    private func counters() -> (UInt64, UInt64) {
+    func totals() -> (read: UInt64, write: UInt64) {
+        Self.totals(from: statistics())
+    }
+
+    static func totals(from statistics: [[String: Any]]) -> (read: UInt64, write: UInt64) {
         var read: UInt64 = 0
         var write: UInt64 = 0
-        for entry in services {
-            guard
-                let props = IORegistryEntryCreateCFProperty(
-                    entry, "Statistics" as CFString, kCFAllocatorDefault, 0
-                )?.takeRetainedValue() as? [String: Any]
-            else { continue }
+        for props in statistics {
             read &+= (props["Bytes (Read)"] as? NSNumber)?.uint64Value ?? 0
             write &+= (props["Bytes (Write)"] as? NSNumber)?.uint64Value ?? 0
         }
         return (read, write)
+    }
+
+    private func statistics() -> [[String: Any]] {
+        services.compactMap { entry in
+            IORegistryEntryCreateCFProperty(
+                entry, "Statistics" as CFString, kCFAllocatorDefault, 0
+            )?.takeRetainedValue() as? [String: Any]
+        }
+    }
+
+    private func counters() -> (UInt64, UInt64) {
+        Self.totals(from: statistics())
     }
 
     private func space() -> (used: UInt64, total: UInt64) {

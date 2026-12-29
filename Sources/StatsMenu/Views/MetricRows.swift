@@ -49,19 +49,20 @@ final class MetricRow: HoverStackView {
         addArrangedSubview(graph)
 
         NSLayoutConstraint.activate([
-            head.widthAnchor.constraint(equalToConstant: 232),
-            graph.widthAnchor.constraint(equalToConstant: 232),
+            head.widthAnchor.constraint(equalToConstant: 292),
+            graph.widthAnchor.constraint(equalToConstant: 292),
             graph.heightAnchor.constraint(equalToConstant: 44),
         ])
     }
 
     required init?(coder: NSCoder) { fatalError() }
 
-    func update(value: String, subtitle: String?, history: [Double]) {
+    func update(value: String, subtitle: String?, history: [Double], temperatureHistory: [Double] = []) {
         valueLabel.stringValue = value
         subtitleLabel.stringValue = subtitle ?? ""
         subtitleLabel.isHidden = subtitle == nil
         graph.history = history
+        graph.secondaryHistory = temperatureHistory
     }
 }
 
@@ -71,6 +72,7 @@ final class DualRateRow: HoverStackView {
     private let leftLabel = NSTextField(labelWithString: "")
     private let rightLabel = NSTextField(labelWithString: "")
     private let subtitleLabel = NSTextField(labelWithString: "")
+    private let detailLabel = NSTextField(labelWithString: "")
     private let graph = NetworkGraphView()
 
     init(title: String, leftPrefix: String, rightPrefix: String, leftColor: NSColor, rightColor: NSColor) {
@@ -97,28 +99,39 @@ final class DualRateRow: HoverStackView {
         subtitleLabel.font = .systemFont(ofSize: 10)
         subtitleLabel.textColor = .secondaryLabelColor
 
+        detailLabel.font = .systemFont(ofSize: 10)
+        detailLabel.textColor = .secondaryLabelColor
+        detailLabel.isHidden = true
+
         graph.downColor = leftColor
         graph.upColor = rightColor
         graph.translatesAutoresizingMaskIntoConstraints = false
 
         addArrangedSubview(head)
         addArrangedSubview(subtitleLabel)
+        addArrangedSubview(detailLabel)
         addArrangedSubview(graph)
 
         NSLayoutConstraint.activate([
-            head.widthAnchor.constraint(equalToConstant: 232),
-            graph.widthAnchor.constraint(equalToConstant: 232),
+            head.widthAnchor.constraint(equalToConstant: 292),
+            graph.widthAnchor.constraint(equalToConstant: 292),
             graph.heightAnchor.constraint(equalToConstant: 44),
         ])
     }
 
     required init?(coder: NSCoder) { fatalError() }
 
-    func update(left: String, right: String, subtitle: String?, leftHistory: [Double], rightHistory: [Double]) {
+    func update(
+        left: String, right: String, subtitle: String?,
+        detail: String? = nil,
+        leftHistory: [Double], rightHistory: [Double]
+    ) {
         leftLabel.stringValue = leftPrefix + left
         rightLabel.stringValue = rightPrefix + right
         subtitleLabel.stringValue = subtitle ?? ""
         subtitleLabel.isHidden = subtitle == nil
+        detailLabel.stringValue = detail ?? ""
+        detailLabel.isHidden = detail == nil
         graph.down = leftHistory
         graph.up = rightHistory
     }

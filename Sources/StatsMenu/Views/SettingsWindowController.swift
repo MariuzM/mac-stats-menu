@@ -36,16 +36,26 @@ final class SettingsWindowController: NSWindowController {
     private let panelInterval = NSPopUpButton()
     private let gpuInterval = NSPopUpButton()
     private let diskInterval = NSPopUpButton()
+    private let powerInterval = NSPopUpButton()
     private let claudeUsageToggle = NSButton(
         checkboxWithTitle: "Show Claude Code stats",
         target: nil, action: nil)
     private let codexUsageToggle = NSButton(
         checkboxWithTitle: "Show Codex stats",
         target: nil, action: nil)
+    private let copilotUsageToggle = NSButton(
+        checkboxWithTitle: "Show Copilot stats",
+        target: nil, action: nil)
+    private let bailianUsageToggle = NSButton(
+        checkboxWithTitle: "Show Bailian stats",
+        target: nil, action: nil)
+    private let bailianKeyIdField = NSTextField()
+    private let bailianSecretField = NSSecureTextField()
+    private let bailianStatusLabel = NSTextField(labelWithString: "")
 
     init() {
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 430, height: 570),
+            contentRect: NSRect(x: 0, y: 0, width: 430, height: 840),
             styleMask: [.titled, .closable],
             backing: .buffered, defer: false)
         window.title = "Settings"
@@ -84,12 +94,14 @@ final class SettingsWindowController: NSWindowController {
         configure(panelInterval, values: [1, 2, 3, 5, 10])
         configure(gpuInterval, values: [5, 10, 15, 30, 60])
         configure(diskInterval, values: [10, 30, 60, 120])
+        configure(powerInterval, values: [5, 10, 15, 30, 60])
 
         let grid = NSGridView(views: [
             [label("Menu bar"), menuBarInterval],
             [label("Open panel"), panelInterval],
             [label("Background GPU"), gpuInterval],
             [label("Background disk"), diskInterval],
+            [label("Background power"), powerInterval],
         ])
         grid.column(at: 0).xPlacement = .trailing
         grid.column(at: 1).xPlacement = .fill
@@ -117,11 +129,61 @@ final class SettingsWindowController: NSWindowController {
         codexUsageToggle.target = self
         codexUsageToggle.action = #selector(toggleCodexUsage)
 
+        let copilotSeparator = NSBox()
+        copilotSeparator.boxType = .separator
+
+        let copilotHeading = NSTextField(labelWithString: "Copilot")
+        copilotHeading.font = .boldSystemFont(ofSize: 13)
+
+        copilotUsageToggle.target = self
+        copilotUsageToggle.action = #selector(toggleCopilotUsage)
+
+        let bailianSeparator = NSBox()
+        bailianSeparator.boxType = .separator
+
+        let bailianHeading = NSTextField(labelWithString: "Bailian")
+        bailianHeading.font = .boldSystemFont(ofSize: 13)
+
+        bailianUsageToggle.target = self
+        bailianUsageToggle.action = #selector(toggleBailianUsage)
+
+        bailianKeyIdField.placeholderString = "LTAI..."
+        bailianSecretField.placeholderString = "AccessKey Secret"
+        let bailianGrid = NSGridView(views: [
+            [label("AccessKey ID"), bailianKeyIdField],
+            [label("AccessKey Secret"), bailianSecretField],
+        ])
+        bailianGrid.column(at: 0).xPlacement = .trailing
+        bailianGrid.column(at: 1).xPlacement = .fill
+        bailianGrid.rowSpacing = 7
+        bailianGrid.columnSpacing = 12
+
+        let bailianSave = NSButton(title: "Save", target: self, action: #selector(saveBailianCredentials))
+        bailianSave.bezelStyle = .rounded
+        let bailianClear = NSButton(title: "Clear", target: self, action: #selector(clearBailianCredentials))
+        bailianClear.bezelStyle = .rounded
+        let bailianButtons = NSStackView(views: [bailianSave, bailianClear, NSView()])
+        bailianButtons.orientation = .horizontal
+        bailianButtons.spacing = 8
+
+        bailianStatusLabel.font = .systemFont(ofSize: 11)
+        bailianStatusLabel.textColor = .secondaryLabelColor
+
+        let bailianHint = NSTextField(
+            labelWithString: "Stored in your macOS Keychain. Uses an Alibaba Cloud AccessKey, not a Bailian API key.")
+        bailianHint.font = .systemFont(ofSize: 11)
+        bailianHint.textColor = .secondaryLabelColor
+        bailianHint.maximumNumberOfLines = 2
+        bailianHint.lineBreakMode = .byWordWrapping
+
         let stack = NSStackView(views: [
             heading, launchToggle, hint, highContrastToggle, separator,
             samplingHeading, samplingHint, grid, restore,
             claudeSeparator, claudeHeading, claudeUsageToggle,
             codexSeparator, codexHeading, codexUsageToggle,
+            copilotSeparator, copilotHeading, copilotUsageToggle,
+            bailianSeparator, bailianHeading, bailianUsageToggle,
+            bailianGrid, bailianButtons, bailianStatusLabel, bailianHint,
         ])
         stack.orientation = .vertical
         stack.alignment = .leading
@@ -132,6 +194,10 @@ final class SettingsWindowController: NSWindowController {
         stack.setCustomSpacing(14, after: claudeSeparator)
         stack.setCustomSpacing(16, after: claudeUsageToggle)
         stack.setCustomSpacing(14, after: codexSeparator)
+        stack.setCustomSpacing(16, after: codexUsageToggle)
+        stack.setCustomSpacing(14, after: copilotSeparator)
+        stack.setCustomSpacing(16, after: copilotUsageToggle)
+        stack.setCustomSpacing(14, after: bailianSeparator)
         stack.edgeInsets = NSEdgeInsets(top: 20, left: 20, bottom: 20, right: 20)
         stack.translatesAutoresizingMaskIntoConstraints = false
 
@@ -145,7 +211,12 @@ final class SettingsWindowController: NSWindowController {
             separator.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -40),
             claudeSeparator.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -40),
             codexSeparator.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -40),
+            copilotSeparator.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -40),
+            bailianSeparator.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -40),
             grid.widthAnchor.constraint(equalToConstant: 300),
+            bailianGrid.widthAnchor.constraint(equalToConstant: 300),
+            bailianButtons.widthAnchor.constraint(equalToConstant: 300),
+            bailianHint.widthAnchor.constraint(equalToConstant: 300),
         ])
         window?.contentView = container
     }
@@ -187,11 +258,26 @@ final class SettingsWindowController: NSWindowController {
         select(SamplingSettings.panelInterval, in: panelInterval)
         select(SamplingSettings.backgroundGPUInterval, in: gpuInterval)
         select(SamplingSettings.backgroundDiskInterval, in: diskInterval)
+        select(SamplingSettings.backgroundPowerInterval, in: powerInterval)
     }
 
     private func refreshUsageControls() {
         claudeUsageToggle.state = UsageSettings.showClaude ? .on : .off
         codexUsageToggle.state = UsageSettings.showCodex ? .on : .off
+        copilotUsageToggle.state = UsageSettings.showCopilot ? .on : .off
+        bailianUsageToggle.state = UsageSettings.showBailian ? .on : .off
+    }
+
+    private func refreshBailianFields() {
+        if let credentials = BailianCredentials.load() {
+            bailianKeyIdField.stringValue = credentials.accessKeyId
+            bailianSecretField.stringValue = credentials.accessKeySecret
+            bailianStatusLabel.stringValue = "Credentials saved in Keychain"
+        } else {
+            bailianKeyIdField.stringValue = ""
+            bailianSecretField.stringValue = ""
+            bailianStatusLabel.stringValue = "No credentials saved"
+        }
     }
 
     func show() {
@@ -199,6 +285,7 @@ final class SettingsWindowController: NSWindowController {
         highContrastToggle.state = AppearanceSettings.highContrastMenuBar ? .on : .off
         refreshSamplingControls()
         refreshUsageControls()
+        refreshBailianFields()
         window?.center()
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
@@ -219,7 +306,8 @@ final class SettingsWindowController: NSWindowController {
             menuBar: selectedValue(menuBarInterval),
             panel: selectedValue(panelInterval),
             gpu: selectedValue(gpuInterval),
-            disk: selectedValue(diskInterval)
+            disk: selectedValue(diskInterval),
+            power: selectedValue(powerInterval)
         )
     }
 
@@ -234,5 +322,38 @@ final class SettingsWindowController: NSWindowController {
 
     @objc private func toggleCodexUsage(_ sender: NSButton) {
         UsageSettings.showCodex = sender.state == .on
+    }
+
+    @objc private func toggleCopilotUsage(_ sender: NSButton) {
+        UsageSettings.showCopilot = sender.state == .on
+    }
+
+    @objc private func toggleBailianUsage(_ sender: NSButton) {
+        UsageSettings.showBailian = sender.state == .on
+    }
+
+    @objc private func saveBailianCredentials() {
+        let id = bailianKeyIdField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        let secret = bailianSecretField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !id.isEmpty, !secret.isEmpty else {
+            bailianStatusLabel.stringValue = "Enter both AccessKey ID and Secret"
+            return
+        }
+        if BailianCredentials.save(accessKeyId: id, accessKeySecret: secret) {
+            bailianStatusLabel.stringValue = "Saved to Keychain"
+            bailianUsageToggle.state = .on
+            UsageSettings.showBailian = true
+            BailianUsageMonitor.shared.invalidate()
+        } else {
+            bailianStatusLabel.stringValue = "Failed to save to Keychain"
+        }
+    }
+
+    @objc private func clearBailianCredentials() {
+        BailianCredentials.clear()
+        bailianKeyIdField.stringValue = ""
+        bailianSecretField.stringValue = ""
+        bailianStatusLabel.stringValue = "Credentials removed from Keychain"
+        BailianUsageMonitor.shared.invalidate()
     }
 }
