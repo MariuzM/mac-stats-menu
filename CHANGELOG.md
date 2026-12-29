@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here.
 
+## [Unreleased]
+
+### Added
+- Bailian (Token Plan) subscription row showing remaining credits per seat type, with AccessKey credentials stored in the macOS Keychain.
+
 ## [0.8.0] - 2026-10-10
 
 ### Changed

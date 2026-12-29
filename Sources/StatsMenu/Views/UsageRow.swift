@@ -29,7 +29,7 @@ final class UsageRow: NSStackView {
         for line in lines {
             line.isHidden = true
             addArrangedSubview(line)
-            line.widthAnchor.constraint(equalToConstant: 232).isActive = true
+            line.widthAnchor.constraint(equalToConstant: 292).isActive = true
         }
     }
 

@@ -49,8 +49,8 @@ final class MetricRow: HoverStackView {
         addArrangedSubview(graph)
 
         NSLayoutConstraint.activate([
-            head.widthAnchor.constraint(equalToConstant: 232),
-            graph.widthAnchor.constraint(equalToConstant: 232),
+            head.widthAnchor.constraint(equalToConstant: 292),
+            graph.widthAnchor.constraint(equalToConstant: 292),
             graph.heightAnchor.constraint(equalToConstant: 44),
         ])
     }
@@ -112,8 +112,8 @@ final class DualRateRow: HoverStackView {
         addArrangedSubview(graph)
 
         NSLayoutConstraint.activate([
-            head.widthAnchor.constraint(equalToConstant: 232),
-            graph.widthAnchor.constraint(equalToConstant: 232),
+            head.widthAnchor.constraint(equalToConstant: 292),
+            graph.widthAnchor.constraint(equalToConstant: 292),
             graph.heightAnchor.constraint(equalToConstant: 44),
         ])
     }

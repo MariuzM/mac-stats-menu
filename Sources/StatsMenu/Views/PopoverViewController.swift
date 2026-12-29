@@ -43,6 +43,7 @@ final class PopoverViewController: NSViewController {
     private let claudeRow = UsageRow(title: "Claude Code", color: Theme.claude, lineCount: 3)
     private let codexRow = UsageRow(title: "Codex", color: Theme.codex, lineCount: 2)
     private let copilotRow = UsageRow(title: "Copilot", color: Theme.copilot, lineCount: 1)
+    private let bailianRow = UsageRow(title: "Bailian", color: Theme.bailian, lineCount: 3)
 
     private var latestProcesses: [ProcessSample] = []
     private var latestNet: [NetworkProcessSample] = []
@@ -56,6 +57,9 @@ final class PopoverViewController: NSViewController {
     private var latestCopilot: CopilotUsageLimits?
     private var copilotFetchStarted = false
     private var copilotFetchDone = false
+    private var latestBailian: BailianSubscriptionUsage?
+    private var bailianFetchStarted = false
+    private var bailianFetchDone = false
     private var diskTotals: (read: UInt64, write: UInt64)?
 
     private var activeKind: MetricKind? {
@@ -122,7 +126,7 @@ final class PopoverViewController: NSViewController {
 
         let stack = NSStackView(views: [
             header, cpuRow, memRow, gpuRow, powerRow, diskRow, networkRow,
-            claudeRow, codexRow, copilotRow,
+            claudeRow, codexRow, copilotRow, bailianRow,
         ])
         stack.orientation = .vertical
         stack.alignment = .leading
@@ -141,7 +145,7 @@ final class PopoverViewController: NSViewController {
             stack.bottomAnchor.constraint(equalTo: container.bottomAnchor),
             stack.leadingAnchor.constraint(equalTo: container.leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-            container.widthAnchor.constraint(equalToConstant: 260),
+            container.widthAnchor.constraint(equalToConstant: 320),
         ])
         view = container
     }
@@ -204,6 +208,12 @@ final class PopoverViewController: NSViewController {
         if showCopilot {
             updateCopilotRow()
             refreshCopilotUsage()
+        }
+        let showBailian = UsageSettings.showBailian
+        bailianRow.isHidden = !showBailian
+        if showBailian {
+            updateBailianRow()
+            refreshBailianUsage()
         }
 
         if let kind = activeKind {
@@ -343,6 +353,57 @@ final class PopoverViewController: NSViewController {
                 self.copilotFetchDone = true
                 self.latestCopilot = limits
                 self.updateCopilotRow()
+            }
+        }
+    }
+
+    private func updateBailianRow() {
+        guard let usage = latestBailian else {
+            let placeholder = bailianFetchDone ? "—" : "…"
+            bailianRow.update(lines: [("Credits", 0, placeholder), nil, nil])
+            return
+        }
+        let subtitle: String? = usage.items.compactMap(\.refreshAt).first.map { date in
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.dateFormat = "yyyy-MM-dd"
+            return "Resets \(formatter.string(from: date))"
+        }
+        let lines: [(title: String, fraction: Double, text: String)?] = usage.items.prefix(3).map { item in
+            let used = max(0, item.seatCredits - item.remainingCredits)
+            let fraction = item.seatCredits > 0 ? max(0, min(1, used / item.seatCredits)) : 0
+            let text = "\(creditText(used)) / \(creditText(item.seatCredits))"
+            return (bailianSeatTitle(item.seatType), fraction, text)
+        }
+        if lines.isEmpty {
+            bailianRow.update(subtitle: subtitle, lines: [("Credits", 0, "—"), nil, nil])
+        } else {
+            bailianRow.update(subtitle: subtitle, lines: lines)
+        }
+    }
+
+    private func bailianSeatTitle(_ type: String) -> String {
+        switch type.lowercased() {
+        case "standard": return "Std"
+        case "pro": return "Pro"
+        case "max": return "Max"
+        default: return String(type.prefix(3)).capitalized
+        }
+    }
+
+    private func refreshBailianUsage() {
+        guard !bailianFetchStarted else { return }
+        bailianFetchStarted = true
+        latestBailian = BailianUsageMonitor.shared.cached
+        updateBailianRow()
+        bailianRow.setLoading(!BailianUsageMonitor.shared.isCacheFresh)
+        BailianUsageMonitor.shared.fetch { [weak self] usage in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.bailianRow.setLoading(false)
+                self.bailianFetchDone = true
+                self.latestBailian = usage
+                self.updateBailianRow()
             }
         }
     }

@@ -26,7 +26,16 @@
 | Background power 刷新间隔 | 5/10/15/30/60 秒（默认 10） |
 | Show Claude Code stats | 开 / 关（默认开） |
 | Show Codex stats | 开 / 关（默认开） |
+| Show Bailian stats | 开 / 关（默认关；填入 AccessKey 并保存后自动开启） |
 | Restore Defaults | 恢复刷新间隔默认值 |
+
+## Bailian（Token Plan）
+
+- 面板新增 Bailian 行：按席位类型显示剩余 Credits / 总额度（300 秒缓存）
+- Settings → Bailian 填入阿里云 AccessKey ID / AccessKey Secret，点击 Save 后保存到 macOS Keychain
+  （service `com.mariuzm.statsmenu.bailian`）；接口不支持百炼 API Key（`sk-...`）
+- 使用的 RAM 用户需具备 `modelstudio:GetSubscriptionStats` 权限
+- 重新构建 ad-hoc 签名的应用后，首次读取 Keychain 可能弹出授权提示
 
 ## 命令行等价操作
 
