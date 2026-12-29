@@ -9,9 +9,12 @@ final class StatsEngine {
     private(set) var network: NetworkSample = .zero
     private(set) var disk: DiskSample = .zero
     private(set) var power: PowerSample = .unavailable
+    private(set) var temperature: TemperatureSample = .unavailable
 
     private(set) var cpuHistory: [Double] = []
     private(set) var powerHistory: [Double] = []
+    private(set) var cpuTemperatureHistory: [Double] = []
+    private(set) var gpuTemperatureHistory: [Double] = []
     private(set) var memHistory: [Double] = []
     private(set) var gpuHistory: [Double] = []
     private(set) var downHistory: [Double] = []
@@ -27,6 +30,7 @@ final class StatsEngine {
     private let networkMonitor = NetworkMonitor()
     private let diskMonitor = DiskMonitor()
     private let powerMonitor = PowerMonitor()
+    private let temperatureMonitor = TemperatureMonitor()
 
     private var interval: TimeInterval
     private var timer: Timer?
@@ -114,6 +118,7 @@ final class StatsEngine {
 
             if isDetailed || now - lastGPUSampleTime >= SamplingSettings.backgroundGPUInterval {
                 gpu = gpuMonitor.sample()
+                temperature = temperatureMonitor.sample()
                 lastGPUSampleTime = now
             }
             if isDetailed || now - lastDiskSampleTime >= SamplingSettings.backgroundDiskInterval {
@@ -136,6 +141,12 @@ final class StatsEngine {
         append(&diskWriteHistory, disk.writeBytesPerSec)
         if sampledPower, power.available {
             append(&powerHistory, power.systemLoadW)
+        }
+        if let cpuTemperature = temperature.cpuCelsius {
+            append(&cpuTemperatureHistory, cpuTemperature)
+        }
+        if let gpuTemperature = temperature.gpuCelsius {
+            append(&gpuTemperatureHistory, gpuTemperature)
         }
 
         onUpdate?()

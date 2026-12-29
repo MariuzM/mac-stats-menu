@@ -57,11 +57,12 @@ final class MetricRow: HoverStackView {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    func update(value: String, subtitle: String?, history: [Double]) {
+    func update(value: String, subtitle: String?, history: [Double], temperatureHistory: [Double] = []) {
         valueLabel.stringValue = value
         subtitleLabel.stringValue = subtitle ?? ""
         subtitleLabel.isHidden = subtitle == nil
         graph.history = history
+        graph.secondaryHistory = temperatureHistory
     }
 }
 

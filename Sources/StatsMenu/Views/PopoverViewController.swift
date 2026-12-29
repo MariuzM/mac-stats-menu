@@ -155,13 +155,21 @@ final class PopoverViewController: NSViewController {
     }
 
     func refresh() {
-        cpuRow.update(value: "\(Int(engine.cpu.rounded()))%", subtitle: nil, history: engine.cpuHistory)
+        cpuRow.update(
+            value: "\(Int(engine.cpu.rounded()))%",
+            subtitle: temperatureText(engine.temperature.cpuCelsius),
+            history: engine.cpuHistory,
+            temperatureHistory: engine.cpuTemperatureHistory)
         memRow.update(
             value: "\(Int(engine.memory.percent.rounded()))%",
             subtitle:
                 "\(ByteFormat.gigabytes(engine.memory.usedBytes)) of \(ByteFormat.gigabytes(engine.memory.totalBytes))",
             history: engine.memHistory)
-        gpuRow.update(value: "\(Int(engine.gpu.rounded()))%", subtitle: nil, history: engine.gpuHistory)
+        gpuRow.update(
+            value: "\(Int(engine.gpu.rounded()))%",
+            subtitle: temperatureText(engine.temperature.gpuCelsius),
+            history: engine.gpuHistory,
+            temperatureHistory: engine.gpuTemperatureHistory)
         powerRow.isHidden = !engine.power.available
         if engine.power.available {
             let subtitle = engine.power.externalConnected
@@ -219,6 +227,10 @@ final class PopoverViewController: NSViewController {
         if let kind = activeKind {
             sampleAsync(kind)
         }
+    }
+
+    private func temperatureText(_ celsius: Double?) -> String? {
+        celsius.map { "\(Int($0.rounded())) °C" }
     }
 
     private func updateClaudeRow() {
